@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moonseed · Turnkit playground</title>
+<style>
+:root{color-scheme:light dark;font:16px system-ui;color:light-dark(#212334,#f3efff);background:light-dark(#f3f1eb,#15151b)}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 12% 90%,#44887638,transparent 60%),radial-gradient(ellipse at 85% 5%,#9474dc36,transparent 58%)}
+main{width:min(92vw,760px);display:flex;flex-direction:column;min-height:min(86svh,620px)}
+header,footer{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+header{font-weight:650;letter-spacing:-.03em;font-size:21px}
+small,footer{font-weight:450;font-size:13px;opacity:.74;letter-spacing:0}
+article{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:25px 12px}
+h1{font:500 clamp(32px,5.5vw,62px)/1.04 Georgia,serif;letter-spacing:-.055em;margin:.32em 0}
+p{margin:.4em 0;opacity:.75}
+form{padding:13px 6px 9px;border:1px solid #9086a965;background:light-dark(#ffffffae,#24242cf0);border-radius:22px;box-shadow:inset 0 1px #ffffff1a,0 16px 50px #140f3012}
+form:focus-within{border-color:#a894f1}
+#draft{width:100%;padding:6px 15px;box-sizing:border-box;resize:none;background:none;color:inherit;outline:0;border:0;font:18px system-ui}
+footer{margin:17px 6px 0}
+a{color:inherit}
+svg{width:58px}
+</style>
+<main>
+<header>Turnkit <small>Moonseed &nbsp; / &nbsp; Scripted demo</small></header>
+<article>
+<svg viewBox="0 0 32 31" shape-rendering="crispEdges" aria-hidden="true"><path fill="#55ab83" d="M15 22v-9H8V9H4V3h8v3h4v5h2V5h4V2h8v7h-4v3h-7v10Z"/><path fill="#ec966d" d="M7 18h19v4h-3v7H10v-7H7Z"/><path fill="#523244" d="M13 23h2v2h-2zm5 0h2v2h-2zm-3 2h3v1h-3Z"/></svg>
+<h1>Should watering<br>be a streak?</h1>
+<p id="line">A design question for a plant care app.</p>
+</article>
+<form onsubmit="return false"><textarea id="draft" rows="2" placeholder="Type here to try the sound…" aria-label="Draft"></textarea><div id="mount"></div></form>
+<footer><span>Tools → Typewriter sound &nbsp; / &nbsp; Debate</span><a href="https://github.com/Krishna2709/turnkit">GitHub ↗</a></footer>
+</main>
+<script src="library/turnkit.js"></script>
+<script src="library/typewriter.js"></script>
+<script src="library/arcade.js"></script>
+<script>window.voiceAudio={cancel(){}}</script>
+<script src="voice.js"></script>
+<script>
+const host=document.querySelector('#mount'),draft=document.querySelector('#draft')
+const state={anchor:host,sessionId:'moonseed',busy:false,canSend:true,draft:'',
+ async send(text,image,valid){
+   if(!valid())return false
+   state.busy=true
+   sync()
+   setTimeout(()=>{
+     state.busy=false
+     state.replyId=String(Date.now())
+     state.replyText='CAT: A streak would remind me to check my plants.\nDOG: My cactus would drown by Friday.\nCAT: What if checking dry soil counts?\nDOG: Test a check-in. Let “still damp” count too.'
+     sync()
+   },400)
+   return true
+ }}
+function sync(){
+ state.draft=draft.value
+ window.craftVoiceBind({...state})
+ const root=host.firstChild.shadowRoot
+ for(const id of ['chat','dictate','read','speaker'])root.getElementById(id).disabled=true
+ for(const b of root.getElementById('modes').shadowRoot.querySelectorAll('button')){
+   if(b.dataset.mode!=='debate'){b.disabled=true;b.title='Available in Craft Voice'}
+ }
+ root.getElementById('gameStatus').textContent='Scripted dialogue · no data sent'
+}
+draft.oninput=sync
+sync()
+const root=host.firstChild.shadowRoot
+root.getElementById('modes').addEventListener('turn-mode',()=>{
+ if(!root.getElementById('panel').matches(':popover-open')) draft.hidden=true
+ root.getElementById('gameStatus').textContent='Scripted dialogue · no data sent'
+})
+root.getElementById('exit').addEventListener('click',()=>draft.hidden=false)
+</script>
+</html>

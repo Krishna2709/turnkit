@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turnkit · Voice controls</title>
+<script src="./turnkit.js"></script>
+<style>
+  :root {color-scheme:light dark;--accent:light-dark(#7242c8,#b995ff);font:15px/1.5 system-ui;color:light-dark(#262330,#eceaf2);background:light-dark(#f5f4f8,#19181e)}
+  body {max-width:800px;margin:8vh auto;padding:0 20px}
+  header {display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+  h1 {font-size:clamp(28px,5vw,44px);letter-spacing:-.045em;line-height:1.1;margin:40px 0 8px}
+  p {opacity:.78;margin:0 0 20px}
+  main {display:grid;grid-template-columns:2fr 3fr;gap:12px}
+  section {border-radius:16px;border:1px solid #8883;padding:20px;background:light-dark(white,#24232b);min-width:0}
+  section:last-child {grid-column:1/-1}
+  h2 {font:600 15px system-ui;margin:0 0 14px}
+  output {display:block;overflow-wrap:anywhere}
+  input {color:inherit;background:none;border:1px solid #8886;border-radius:7px;padding:9px;width:100%;box-sizing:border-box;font:inherit}
+  label,dt,#status {font-size:13px;color:var(--accent);font-weight:550}
+  dd {margin:4px 0 12px}
+  #status {margin-top:18px}
+  @media(max-width:700px){main{grid-template-columns:1fr}}
+</style>
+<header><turn-wave></turn-wave> Turnkit</header>
+<h1>Give your app a voice.</h1>
+<p>Try the controls with sample text. This preview uses a simulated level meter and keeps changes in memory.</p>
+<main>
+  <section><h2>Choose a mode</h2><turn-modes></turn-modes><output id="status">Waiting for a selection</output></section>
+  <section><h2>Pronunciation</h2><turn-dictionary></turn-dictionary></section>
+  <section><h2>Try your dictionary</h2>
+    <label>What the recognizer heard<input value="Open turn kit and check the A P I."></label>
+    <dl><dt>Editable draft</dt><dd><output id="draft"></output></dd>
+    <dt>Text sent to speech synthesis</dt><dd><output id="spoken"></output></dd></dl>
+  </section>
+</main>
+<script>
+const find = selector => document.querySelector(selector)
+let words = [{term:'Turnkit',heard:'turn kit',say:'Turn kit'},{term:'API',heard:'A P I',say:'ay pee eye'}]
+find('turn-dictionary').entries = words
+function preview(){
+  const draft = Turnkit.correct(find('input').value,words)
+  find('#draft').textContent = draft
+  find('#spoken').textContent = Turnkit.pronounce(draft,words)
+}
+find('input').oninput = preview
+document.addEventListener('turn-save', event => {words = event.detail; preview(); find('#status').textContent='Dictionary saved for this preview'})
+document.addEventListener('turn-mode', event => {find('#status').textContent = 'Selected mode · ' + event.detail})
+const tick = () => { find('turn-wave').value = Math.random() * 0.9 }
+for(let i=0;i<7;i++) tick()
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(tick,120)
+preview()
+</script>
+</html>

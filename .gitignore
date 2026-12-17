@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.DS_Store
+.env*
+asr/
+qwen/
+samples/
+node_modules/
+launch/
+*.tgz
+*.zip
+*.log
