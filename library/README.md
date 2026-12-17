@@ -4,7 +4,7 @@ Voice UI components for a modern browser or Electron renderer. Open `demo.html` 
 
 ## Embed
 
-Use `npm install ./turnkit-0.2.0.tgz` and `import 'turnkit'` in a bundled renderer. Or copy the script into your app and load it before assigning element properties.
+Use `npm install ./turnkit-0.3.0.tgz` and `import 'turnkit'` in a bundled renderer. Or copy the script into your app and load it before assigning element properties.
 
 ```html
 <script src="./turnkit.js"></script>
@@ -56,3 +56,7 @@ Load `typewriter.js` and `arcade.js` separately as classic scripts or side-effec
 ```
 
 The extra turn-mode values are debate, devil, roast and founder. Set mode first, then supply a plain text reply. Use one line per character, prefixed CAT or DOG followed by a colon. The host chooses when to request a response.
+
+### Streaming a round
+
+Call `duo.begin(question)`, then `duo.stream(accumulatedText)` for each update. Call `duo.finish(finalText)` once, or `duo.fail(message)` on interruption. The final VERDICT line is optional. Assigning `.mode` or `.reply` resets the log. Handle `turn-cue` on the element with `TurnKeys.cue(ctx, event.detail)` for cat, dog and tick. The host can call `TurnKeys.cue(ctx, 'done')` once when a new response completes. Create or resume the AudioContext during a user gesture and honor mute preferences.

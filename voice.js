@@ -20,14 +20,17 @@
         border:1px solid light-dark(#20163821,#fff3);border-radius:19px;
         background:radial-gradient(ellipse at top left,#c1b0ff23,transparent 54%),linear-gradient(152deg,#ffffff15,transparent 32%),light-dark(#ffffffdf,#212128de);
         backdrop-filter:blur(32px) saturate(155%);box-shadow:inset 0 1px #ffffff45,inset 0 -1px #0001,0 16px 46px #0003,0 2px 6px #0001}
-      #panel header,#keysRow{display:flex;align-items:center;justify-content:space-between;padding:3px 8px;font-size:13px}
+      #panel header,.soundRow{display:flex;align-items:center;justify-content:space-between;padding:3px 8px;font-size:13px}
       #panel #close{font-size:18px;line-height:18px;opacity:.7}
-      #keysRow{border-top:1px solid color-mix(in srgb,currentColor 11%,transparent);padding:10px 9px 4px;margin-top:6px;cursor:pointer}
-      #keys{appearance:none;width:31px;height:18px;border-radius:12px;background:#8886;cursor:pointer;margin:0}
-      #keys:checked{background:#8263dc}
-      #keys:before{content:'';display:block;width:14px;height:14px;margin:2px;background:white;border-radius:50%;box-shadow:0 1px 3px #0004}
-      #keys:checked:before{transform:translateX(13px)}
-      #game{background:#181828;color:#f7f3ff;border-radius:13px;padding:9px;font:13px/1.4 ui-monospace,monospace}
+      .soundRow{border-top:1px solid color-mix(in srgb,currentColor 11%,transparent);padding:10px 9px 4px;margin-top:6px;cursor:pointer}
+      .soundRow input{appearance:none;width:31px;height:18px;border-radius:12px;background:#8886;cursor:pointer;margin:0}
+      .soundRow input:checked{background:#8263dc}
+      .soundRow input:before{content:'';display:block;width:14px;height:14px;margin:2px;background:white;border-radius:50%;box-shadow:0 1px 3px #0004}
+      .soundRow input:checked:before{transform:translateX(13px)}
+      #gameStatus:empty{display:none}
+      #rounds button{background:#ffffff0e;color:#dcd4ff;border:1px solid #ffffff1c}
+      #rounds button:hover{background:#ffffff20}
+      #game{--arc-height:min(54vh,620px);background:#181828;color:#f7f3ff;border-radius:13px;padding:9px;font:13px/1.4 ui-monospace,monospace}
       #gameInput{flex:1;min-width:100px;color:#a3f8d6;resize:none;margin:0}
       #game nav{gap:9px;margin:9px 3px 2px}
       #play{background:#bca6ff;color:#191630;font-weight:600}
@@ -50,6 +53,7 @@
     <section>
       <div id="game" hidden>
         <turn-arcade id="arc"></turn-arcade>
+        <nav id="rounds" hidden><button type="button">Another round</button><button type="button">Switch sides</button><button type="button">Summarize</button></nav>
         <nav><textarea id="gameInput" rows="1" placeholder="Ask the duo…" aria-label="Arcade prompt"></textarea>
         <button id="play" type="button">Send ↵</button><button id="exit" type="button">Exit</button></nav>
         <div id="gameStatus" role="status"></div>
@@ -65,7 +69,8 @@
       <div popover id="panel">
         <header><strong>Voice tools</strong><button id="close" aria-label="Close voice tools">×</button></header>
         <turn-modes id="modes"></turn-modes>
-        <label id="keysRow">Typewriter sound<input id="keys" type="checkbox" role="switch"></label>
+        <label class="soundRow" id="keysRow">Typewriter sound<input id="keys" type="checkbox" role="switch"></label>
+        <label class="soundRow" id="replyRow">Reply sounds<input id="replySound" type="checkbox" role="switch"></label>
         <turn-dictionary id="dictionary" hidden></turn-dictionary>
         <div hidden id="setup"><strong id="title"></strong><p id="description"></p>
           <button hidden id="paste">Paste context</button>
@@ -115,15 +120,73 @@
     roast:'Cat playfully roasts the supplied code, never its author. Dog suggests a concrete fix. Ask for code if missing.',
     founder:'Cat interviews the founder about demand. Dog challenges the economics. Give a candid launch recommendation.'
   }
-  const hint='One Craft prompt · two characters · sent to your provider'
+  const arc=el('arc'), sounds=el('replySound')
+  let chat, soundContext, waitingSound=false, lastReply, restoring=false
+  sounds.checked=localStorage.getItem('turnReplies')!=='0'
+  function armSounds(){
+    if(!sounds.checked || !window.AudioContext)return
+    try{
+      soundContext??=new AudioContext({latencyHint:'interactive'})
+      if(soundContext.state==='suspended')soundContext.resume().catch(()=>{})
+    }catch{}
+  }
+  function tone(kind){
+    if(!sounds.checked || restoring || !soundContext || soundContext.state!=='running')return
+    try{TurnKeys.cue(soundContext,kind)}catch{}
+  }
+  sounds.onchange=()=>{
+    localStorage.setItem('turnReplies',sounds.checked?'1':'0')
+    if(sounds.checked){armSounds();tone('done')}
+    else{soundContext?.close().catch(()=>{});soundContext=null}
+  }
+  for(const event of ['keydown','pointerdown'])document.addEventListener(event,e=>{
+    if(binding?.anchor.closest('form')?.contains(e.target))armSounds()
+  },true)
+  arc.addEventListener('turn-cue',e=>{if(gameMode)tone(e.detail)})
+  const style=document.createElement('style')
+  style.textContent=`
+    .turnkit-playing .turnkit-round,.turnkit-form [data-composer-content],.turnkit-form:not(.turnkit-busy) [data-composer-actions]{display:none!important}
+    .turnkit-form>div:has(>[data-craft-voice]){max-height:none!important}
+  `
+  document.head.append(style)
+  const legacy=' Roleplay in four short lines alternating CAT: and DOG: without Markdown. No tools or actions. Topic:\n'
+  const format=' Write four short alternating lines prefixed CAT: and DOG: then one VERDICT: line with the middle ground or next test. Plain text only. No tools or actions. Topic:\n'
+  function topicFor(text,key){
+    if(typeof text!=='string')return
+    for(const suffix of [format,legacy]){
+      const head=games[key]+suffix
+      if(text.startsWith(head))return text.slice(head.length)
+    }
+  }
+  window.turnkitTopic=text=>{
+    for(const key of Object.keys(games)){
+      const topic=topicFor(text,key)
+      if(topic)return topic
+    }
+  }
+  window.turnkitPreview=text=>{
+    if(typeof text!=='string')return
+    const topic=window.turnkitTopic(text)
+    if(topic)return topic
+    // Session summaries can truncate or flatten the prompt before the topic.
+    for(const [key,role] of Object.entries(games)){
+      if(text.startsWith(role.slice(0,56))){
+        return text.split('Topic:').slice(1).join('Topic:').trim() ||
+          ({debate:'Debate club',devil:'Devil’s advocate',roast:'Roast my code',founder:'Honest cofounder'})[key]
+      }
+    }
+  }
   function closeGame(){
+    chat?.classList.remove('turnkit-playing')
+    binding?.anchor.closest('form')?.classList.remove('turnkit-form','turnkit-busy')
+    chat=null
     clearTimeout(pending?.timeout)
     pending=gameMode=null
     el('game').hidden=true
     el('idle').hidden=false
     input.value=''
     input.readOnly=false
-    el('arc').reply=''
+    arc.reply=''
   }
   el('exit').onclick=()=>{closeGame();el('tools').focus()}
   function finishGame(turn,error){
@@ -131,18 +194,36 @@
     clearTimeout(turn.timeout)
     pending=null
     input.readOnly=false
-    if(!error){input.value='';el('arc').reply=binding.replyText}
-    el('gameStatus').textContent=error||hint
+    if(error){
+      arc.fail(error)
+      input.value=turn.text
+    }else{
+      arc.finish(binding.replyText)
+      tone('done')
+    }
     refresh()
   }
+  const followUps=[
+    'Another round. Bring new evidence and challenge the previous verdict.',
+    'Switch sides. Each character must now defend the other side of the last round.',
+    'Summarize the previous debate. Give the strongest point on each side and a concise verdict.'
+  ]
+  Array.from(el('rounds').children).forEach((button,i)=>button.onclick=()=>{
+    if(!input.value.trim())input.value=followUps[i]
+    input.focus()
+    input.select()
+  })
   el('play').onclick=async()=>{
-    if(!gameMode||!input.value.trim()||pending||!binding.canSend||binding.busy||binding.draft.trim())return
-    const turn=pending={last:binding.replyId}
+    const text=input.value.trim()
+    if(!gameMode||!text||pending||!binding.canSend||binding.busy||binding.draft.trim())return
+    armSounds()
+    const prompt=games[gameMode]+format+text
+    const turn=pending={text,prompt,last:binding.replyId,before:binding.questionId,confirmed:false}
+    input.value=''
     input.readOnly=true
-    el('play').disabled=true
-    el('gameStatus').textContent='Waiting for Craft…'
+    arc.begin(text)
+    refresh()
     turn.timeout=setTimeout(()=>finishGame(turn,'Check Craft for the reply before retrying.'),180000)
-    const prompt=games[gameMode]+' Roleplay in four short lines alternating CAT: and DOG: without Markdown. No tools or actions. Topic:\n'+input.value.trim()
     try{if(await binding.send(prompt,null,()=>pending===turn))return}catch{}
     finishGame(turn,'Check the session before retrying.')
   }
@@ -161,7 +242,7 @@
   const message=text=>el('notice').textContent=text
   function configure(which) {
     for(const name of ['modes','dictionary','setup'])el(name).hidden=which!==name
-    el('keysRow').hidden=which!=='modes'
+    el('replyRow').hidden=el('keysRow').hidden=which!=='modes'
     message('')
   }
   async function loadWords() {
@@ -229,7 +310,19 @@
       el('idle').hidden=true
       el('game').hidden=false
       el('arc').mode=key
-      el('gameStatus').textContent=hint
+      el('gameStatus').textContent=''
+      chat=binding.anchor.closest('[data-focus-zone="chat"]')
+      chat?.classList.add('turnkit-playing')
+      binding.anchor.closest('form')?.classList.add('turnkit-form')
+      const restored=topicFor(binding.question,key)
+      if(restored && binding.replyText){
+        restoring=true
+        arc.begin(restored)
+        arc.finish(binding.replyText)
+        restoring=false
+        el('rounds').hidden=false
+      }
+      armSounds()
       refresh()
       input.focus()
       return
@@ -311,6 +404,8 @@
   function wave(value){el('level').value=value}
   el('speaker').onchange = () => localStorage.setItem('qwenVoice', el('speaker').value)
   function refresh() {
+    if(gameMode)binding?.anchor.closest('form')?.classList.toggle('turnkit-busy',!!binding.busy)
+    el('rounds').hidden=!!pending||!gameMode||!arc.reply
     el('play').disabled=!!pending || !binding?.canSend || binding.busy || !!binding.draft.trim()
     el('chat').disabled = !binding?.canSend || !!binding.draft.trim()
     el('read').disabled = !binding?.replyText || binding.busy
@@ -579,9 +674,28 @@
       end()
       box.remove()
     }
+    if(changed){
+      waitingSound=false
+      lastReply=next?.replyId
+    }else if(next.busy && !binding.busy){
+      waitingSound=phase==='idle' && !gameMode
+    }
     binding=next
     if(changed)bindKeys()
-    if(pending && !binding.busy && binding.replyId && binding.replyId!==pending.last && binding.replyText)finishGame(pending)
+    if(!binding)return
+    if(binding.failed)waitingSound=false
+    if(!binding.busy && binding.replyId && binding.replyId!==lastReply){
+      if(waitingSound && !gameMode && phase==='idle')tone('done')
+      waitingSound=false
+      lastReply=binding.replyId
+    }
+    if(pending && binding.questionId && binding.questionId!==pending.before){
+      if(binding.question!==pending.prompt)finishGame(pending,'The session changed. Check Craft.')
+      else pending.confirmed=true
+    }
+    if(pending && pending.confirmed && binding.partial)arc.stream(binding.partial)
+    if(pending && pending.confirmed && binding.failed)finishGame(pending,'Craft reported an error. Exit to see details.')
+    if(pending && pending.confirmed && !binding.busy && binding.replyId && binding.replyId!==pending.last && binding.replyText)finishGame(pending)
     if(!binding) return
     if(!startup) startup=setTimeout(()=>{if(binding && phase==='idle')warm()},2500)
     if(box.parentNode!==binding.anchor) binding.anchor.append(box)

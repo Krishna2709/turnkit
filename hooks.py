@@ -36,7 +36,12 @@ u.useLayoutEffect(()=>{
   window.craftVoiceOwner=owner;
   const live=()=>owner===window.craftVoiceOwner && owner===voiceOwner.current &&
     owner.binding===binding && voiceAnchor.current?.isConnected;
+  const last=voiceMessages.findLast(m=>['assistant','user','error'].includes(m.role));
+  const question=voiceMessages.findLast(m=>m.role==='user'&&!m.isQueued);
   const binding={
+    question:question?.content,questionId:question?.id,
+    failed:last?.role==='error',
+    partial:voiceBusy&&last?.role==='assistant'&&!last.isIntermediate&&typeof last.content==='string'?last.content:'',
     anchor:voiceAnchor.current,sessionId:E,busy:voiceBusy,draft:He,canSend:voiceSendable,
     replyId:voiceReply?.id??null,replyText:voiceReply?.content??'',
     setDraft(text){
@@ -69,7 +74,7 @@ u.useLayoutEffect(()=>{
   };
   owner.binding=binding;
   window.craftVoiceBind?.(binding);
-},[voiceActive,E,voiceBusy,voiceSendable,voiceReply,He,Ra,kt,Ze]);
+},[voiceActive,E,voiceBusy,voiceSendable,voiceReply,voiceMessages,He,Ra,kt,Ze]);
 """.replace('owner.binding.draft','owner.binding?.draft')
 
 
@@ -81,7 +86,15 @@ def patch(renderer: Path):
     js = data.decode()
     # Every original call to Ra() supplies no argument. Keep that default
     # and use the same validation, mention resolution and cleanup for speech.
+    # Project only the visible text. Keep provider messages and stored history intact.
     changes = [
+        ('const n=vT(t.content);if(n){const a=n.slice(0,50)', 'const n=vT(window.turnkitPreview?.(t.content)??t.content);if(n){const a=n.slice(0,50)'),
+        ('if(e.preview){const t=vT(e.preview);', 'if(e.preview){const t=vT(window.turnkitPreview?.(e.preview)??e.preview);'),
+        ('if(!n)return null;const a=vT(n);if(!a)return null;const s=Mu(e)', 'if(!n)return null;const a=vT(window.turnkitPreview?.(n)??n);if(!a)return null;const s=Mu(e)'),
+        ('className:Jr.userMessagePadding,children:o.jsx(wB,{message:ue.message,',
+         'className:_(Jr.userMessagePadding,window.turnkitTopic?.(ue.message.content)&&"turnkit-round"),children:o.jsx(wB,{message:window.turnkitTopic?.(ue.message.content)?{...ue.message,content:window.turnkitTopic(ue.message.content)}:ue.message,'),
+        ('isAnyMatch:Ve,children:o.jsx(tX,{sessionId:t.id,',
+         'isAnyMatch:Ve,className:!ue.activities.length&&Ea[h1+Te-1]?.type==="user"&&window.turnkitTopic?.(Ea[h1+Te-1].message.content)?"turnkit-round":"",children:o.jsx(tX,{sessionId:t.id,'),
         ('inputProps:{placeholder:F,previousPermissionMode:M', 'inputProps:{'+CHAT+'placeholder:F,previousPermissionMode:M'),
         ('function JUe({onConsoleSnippetPaste:e','function JUe({voiceMessages,voiceLoading,onConsoleSnippetPaste:e'),
         ('Ra=u.useCallback(()=>{if(!(He.trim()', 'Ra=u.useCallback((voiceText=He,voiceFiles=Ce)=>{const He=voiceText,Ce=voiceFiles;if(!(He.trim()'),

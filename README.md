@@ -2,7 +2,7 @@
 
 Talk through an idea, hear the reply or let a pixel cat and dog argue about it.
 
-[Try the Moonseed demo](https://krishna2709.github.io/turnkit/) · [Download the kit and two short videos](https://github.com/Krishna2709/turnkit/releases/tag/v0.2.0) · [Install on Mac](START.md) · [Embed components](library/README.md)
+[Try the Moonseed demo](https://krishna2709.github.io/turnkit/) · [Download the kit and two short videos](https://github.com/Krishna2709/turnkit/releases/latest) · [Install on Mac](START.md) · [Embed components](library/README.md)
 
 ![Moonseed scripted example with a cat and dog debating a plant care app](docs/moonseed.png)
 
@@ -11,7 +11,12 @@ Talk through an idea, hear the reply or let a pixel cat and dog argue about it.
 **Use it in Craft.** This unofficial adapter targets Apple silicon and Craft Agents 0.16.4. Review the [setup and limitations](START.md) first. The locally modified copy shares the original profile and has automatic updates disabled. The download excludes Craft, model weights and personal data. Voice input and synthesis run locally. Messages and attachments you submit go through Craft to the configured provider.
 
 * **Tools → Typewriter sound** toggles original synthesized clicks in the composer and Arcade. No timer or key history. The setting persists on this device.
+* **Tools → Reply sounds** controls the completion chime for ordinary chat and the Arcade character sounds, streaming ticks and chime. This setting is on by default and independent of typing sounds. Active spoken replies skip the chime.
 * **Tools → Arcade** offers Debate, Devil’s advocate, Roast my code and Honest cofounder. Start with an empty composer. Enter sends one roleplay prompt in your current Craft session. Shift+Enter adds a line. Exit closes the arcade view. Sent messages remain in Craft and exiting does not cancel running requests. The two characters share one model response. Normal Craft permissions and costs apply.
+
+Arcade uses the active composer area. Questions and character dialogue appear together while the regular chat keeps the complete underlying messages. Exit restores the standard chat view. The local message bubble shows the topic for recognized Arcade prompts. Exports and other Craft clients can still show the full instructions.
+
+The verdict comes from the model. If it omits the VERDICT line, the card is skipped. Another round, Switch sides and Summarize prepare editable follow-ups. Clear your draft first, then select a follow-up and press Send. Dialogue appears progressively when the provider supplies incremental text.
 
 ## Craft Voice for Craft Agents 0.16.4
 
@@ -53,3 +58,15 @@ Run `BACKGROUND_PROBE=1 VOICE_FIXTURE=1 .venv/bin/python loop_probe.py` to exerc
 The first chat composer schedules one silent Qwen warm-up after 2.5 seconds. Opening Conversation, starting it, and submitting a spoken turn also request warm-up, sharing one synthesis worker. Recognition runs independently. With less than 2 GiB of available disk, speculative startup is skipped. Stopping active synthesis can release the model early. The agent must finish its reply before the first speech block can play.
 
 Run `node pause_probe.js` for the capture timing checks. With Craft closed, `REVIEW_PROBE=1 .venv/bin/python loop_probe.py` exercises an edited and appended transcript, explicit submit and muted Qwen playback. The default probe uses Hands-free. `.venv/bin/python latency.py --warm` measures local synthesis separately from the provider and microphone. These probes do not send a message to a provider.
+
+## Test the browser demo
+
+Run `npm test --prefix library` and `node pause_probe.js` from the project root. The optional browser check exercises four scripted rounds, streaming effects, follow-up controls and the independent reply mute. It uses a separate browser profile and makes no provider requests.
+
+```sh
+npm install --no-save --package-lock=false playwright-core@1.66.0
+npx playwright-core install chromium
+node arcade_probe.cjs
+```
+
+To use an existing Chromium executable, set `CHROMIUM_PATH` and skip the browser download.

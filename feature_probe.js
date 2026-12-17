@@ -20,8 +20,10 @@
         const expected={debate:'argues for',devil:'weakest assumption',roast:'supplied code',founder:'economics'}
         report(current+' submitted '+(text.includes(expected[current])&&text.includes('Plant care')))
         const id=++count
-        setTimeout(()=>bind({...b,busy:true,replyId:null}),30)
-        setTimeout(()=>bind({...b,replyId:'fixture'+id,replyText:'CAT: Check soil.\nDOG: Before watering.'}),100)
+        const state={...b,question:text,questionId:'question'+id,busy:true,replyId:null}
+        setTimeout(()=>bind(state),30)
+        setTimeout(()=>bind({...state,partial:'CAT: Check soil.'}),60)
+        setTimeout(()=>bind({...state,busy:false,replyId:'fixture'+id,replyText:'CAT: Check soil.\nDOG: Before watering.\nVERDICT: Check first.'}),100)
         return
       }
       const expected={think:'hypotheses',research:'## Evidence',team:'spawn_session',screen:'untrusted',interrupt:'interrupted'}
@@ -47,10 +49,16 @@
           current=feature
           click('tools')
           el('modes').shadowRoot.querySelector('[data-mode='+current+']').click()
+          const log=el('arc').shadowRoot
+          const prior=log.querySelectorAll('article.cat,article.dog').length
+          const native=[...b.anchor.closest('[data-focus-zone="chat"]').querySelectorAll('.turnkit-round')]
+          report('prior rows '+prior+' native hidden '+native.filter(n=>getComputedStyle(n).display==='none').length)
           el('gameInput').value='Plant care'
           click('play')
-          await wait(()=>el('arc').shadowRoot.querySelectorAll('article').length===2)
+          await wait(()=>log.querySelectorAll('article.cat,article.dog').length===prior+2)
           report(current+' rendered '+el('arc').shadowRoot.textContent.includes('Before watering.'))
+          report('verdict '+!!el('arc').shadowRoot.querySelector('.verdict'))
+          report('one input '+(getComputedStyle(b.anchor.closest('form').querySelector('[data-composer-content]')).display==='none'))
           click('exit')
         }
         report('submissions '+count)

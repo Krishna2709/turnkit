@@ -10,7 +10,7 @@ main{width:min(92vw,760px);display:flex;flex-direction:column;min-height:min(86s
 header,footer{display:flex;justify-content:space-between;align-items:center;font-size:14px}
 header{font-weight:650;letter-spacing:-.03em;font-size:21px}
 small,footer{font-weight:450;font-size:13px;opacity:.74;letter-spacing:0}
-article{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:25px 12px}
+main:has(#draft[hidden]) article{display:none}main:has(#draft[hidden]){min-height:0;gap:14px}article{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:25px 12px}
 h1{font:500 clamp(32px,5.5vw,62px)/1.04 Georgia,serif;letter-spacing:-.055em;margin:.32em 0}
 p{margin:.4em 0;opacity:.75}
 form{padding:13px 6px 9px;border:1px solid #9086a965;background:light-dark(#ffffffae,#24242cf0);border-radius:22px;box-shadow:inset 0 1px #ffffff1a,0 16px 50px #140f3012}
@@ -41,13 +41,24 @@ const state={anchor:host,sessionId:'moonseed',busy:false,canSend:true,draft:'',
  async send(text,image,valid){
    if(!valid())return false
    state.busy=true
+   state.question=text
+   state.questionId=String(Date.now())
+   state.replyId=null
    sync()
-   setTimeout(()=>{
-     state.busy=false
-     state.replyId=String(Date.now())
-     state.replyText='CAT: A streak would remind me to check my plants.\nDOG: My cactus would drown by Friday.\nCAT: What if checking dry soil counts?\nDOG: Test a check-in. Let “still damp” count too.'
+   const lines=['CAT: A streak helps me remember my plants.','DOG: My cactus would drown by Friday.','CAT: Reward checking the soil instead.','DOG: Count “still damp” as a win.','VERDICT: Test daily check-ins. Keep watering optional.']
+   const output=lines.join('\n')
+   let i=0
+   setTimeout(function reveal(){
+     i+=5
+     state.partial=output.slice(0,i)
+     if(i>=output.length){
+       state.busy=false
+       state.replyId=state.questionId+'-reply'
+       state.replyText=output
+       state.partial=''
+     }else setTimeout(reveal,80)
      sync()
-   },400)
+   },700)
    return true
  }}
 function sync(){
